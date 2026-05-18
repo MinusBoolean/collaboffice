@@ -14,9 +14,9 @@ import {
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '@store/authStore';
 
-const { Header, Sider, Content } = Layout;
+const { Header, Sider, Content } = AntLayout;
 
-const Layout: React.FC = () => {
+const LayoutComponent: React.FC = () => {
   const [collapsed, setCollapsed] = React.useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -96,7 +96,7 @@ const Layout: React.FC = () => {
   ];
 
   return (
-    <Layout style={{ height: '100vh' }}>
+    <div style={{ height: '100vh', display: 'flex' }}>
       <Sider trigger={null} collapsible collapsed={collapsed}>
         <div style={{
           height: 32,
@@ -119,7 +119,7 @@ const Layout: React.FC = () => {
           onClick={({ key }) => navigate(key)}
         />
       </Sider>
-      <Layout>
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
         <Header style={{
           padding: '0 16px',
           background: colorBgContainer,
@@ -151,9 +151,9 @@ const Layout: React.FC = () => {
         >
           <Outlet />
         </Content>
-      </Layout>
-    </Layout>
+      </div>
+    </div>
   );
 };
 
-export default Layout;
+export default LayoutComponent;

@@ -25,7 +25,7 @@ export const departmentService = {
   },
 
   getAll: async () => {
-    const response = await apiClient.get<any, { data: Array<{ id: string; name: string; code: string; level: number; parentId?: string }> >>('/departments/all');
+    const response = await apiClient.get<any, { data: Array<{ id: string; name: string; code: string; level: number; parentId?: string }> }>('/departments/all');
     return response;
   },
 

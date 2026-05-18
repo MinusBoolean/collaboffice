@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Card, Form, Input, Select, DatePicker, Space, Button, Avatar, Tag, Typography, Comment as AntComment, message, Modal, Popconfirm } from 'antd';
+import { Card, Form, Input, Select, DatePicker, Space, Button, Avatar, Tag, Typography, message, Modal, Popconfirm } from 'antd';
 import { LeftOutlined, SaveOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { taskService } from '@services/task.service';
 import { commentService } from '@services/comment.service';
@@ -272,65 +272,65 @@ const TaskDetail: React.FC = () => {
 
             {/* 评论列表 */}
             {task.comments?.map((comment: any) => (
-              <div key={comment.id}>
-                <AntComment
-                  author={`${comment.user.firstName} ${comment.user.lastName}`}
-                  avatar={
-                    <Avatar icon={comment.user.firstName?.[0]} />
-                  }
-                  content={
-                    <div>
-                      <p style={{ margin: 0 }}>{comment.content}</p>
-                      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              <div key={comment.id} style={{ marginBottom: 16 }}>
+                <div style={{ display: 'flex', gap: 12 }}>
+                  <Avatar icon={comment.user.firstName?.[0]} />
+                  <div>
+                    <div style={{ marginBottom: 4 }}>
+                      <strong>{`${comment.user.firstName} ${comment.user.lastName}`}</strong>
+                      <span style={{ marginLeft: 8, color: '#999', fontSize: 12 }}>
                         {dayjs(comment.createdAt).format('YYYY-MM-DD HH:mm')}
-                      </Typography.Text>
+                      </span>
                     </div>
-                  }
-                  actions={[
-                    <span key="reply" onClick={() => setReplyTo({ id: comment.id, name: `${comment.user.firstName} ${comment.user.lastName}` })}>
-                      回复
-                    </span>,
-                    comment.user.id === currentUser?.id && (
-                      <Popconfirm
-                        key="delete"
-                        title="确定要删除该评论吗？"
-                        onConfirm={() => handleDeleteComment(comment.id)}
+                    <div style={{ background: '#f5f5f5', padding: '8px 12px', borderRadius: 4 }}>
+                      {comment.content}
+                    </div>
+                    <Space style={{ marginTop: 4 }} size="large">
+                      <span 
+                        style={{ cursor: 'pointer', color: '#1890ff' }}
+                        onClick={() => setReplyTo({ id: comment.id, name: `${comment.user.firstName} ${comment.user.lastName}` })}
                       >
-                        <span style={{ color: '#ff4d4f' }}>删除</span>
-                      </Popconfirm>
-                    ),
-                  ]}
-                />
+                        回复
+                      </span>
+                      {comment.user.id === currentUser?.id && (
+                        <Popconfirm
+                          title="确定要删除该评论吗？"
+                          onConfirm={() => handleDeleteComment(comment.id)}
+                        >
+                          <span style={{ cursor: 'pointer', color: '#ff4d4f' }}>删除</span>
+                        </Popconfirm>
+                      )}
+                    </Space>
+                  </div>
+                </div>
 
                 {/* 回复列表 */}
                 {comment.replies?.map((reply: any) => (
-                  <AntComment
-                    key={reply.id}
-                    author={`${reply.user.firstName} ${reply.user.lastName}`}
-                    avatar={<Avatar icon={reply.user.firstName?.[0]} />}
-                    content={
+                  <div key={reply.id} style={{ marginBottom: 16, marginLeft: 48 }}>
+                    <div style={{ display: 'flex', gap: 12 }}>
+                      <Avatar icon={reply.user.firstName?.[0]} />
                       <div>
-                        <p style={{ margin: 0 }}>
-                          {replyTo?.id === comment.id && <span>回复 <strong>{replyTo.name}</strong>：</span>}
+                        <div style={{ marginBottom: 4 }}>
+                          <strong>{`${reply.user.firstName} ${reply.user.lastName}`}</strong>
+                          <span style={{ marginLeft: 8, color: '#999', fontSize: 12 }}>
+                            {dayjs(reply.createdAt).format('YYYY-MM-DD HH:mm')}
+                          </span>
+                        </div>
+                        <div style={{ background: '#f5f5f5', padding: '8px 12px', borderRadius: 4 }}>
                           {reply.content}
-                        </p>
-                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                          {dayjs(reply.createdAt).format('YYYY-MM-DD HH:mm')}
-                        </Typography.Text>
+                        </div>
+                        {comment.user.id === currentUser?.id && (
+                          <Popconfirm
+                            key="delete"
+                            title="确定要删除该评论吗？"
+                            onConfirm={() => handleDeleteComment(reply.id)}
+                          >
+                            <span style={{ cursor: 'pointer', color: '#ff4d4f', marginTop: 4, display: 'inline-block' }}>删除</span>
+                          </Popconfirm>
+                        )}
                       </div>
-                    }
-                    actions={[
-                      comment.user.id === currentUser?.id && (
-                        <Popconfirm
-                          key="delete"
-                          title="确定要删除该评论吗？"
-                          onConfirm={() => handleDeleteComment(reply.id)}
-                        >
-                          <span style={{ color: '#ff4d4f' }}>删除</span>
-                        </Popconfirm>
-                      ),
-                    ]}
-                  />
+                    </div>
+                  </div>
                 ))}
               </div>
             ))}
