@@ -1,0 +1,346 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 用户表
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  firstName String?
+  lastName  String?
+  avatar    String?
+  status    UserStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 关系
+  roles         UserRole[]
+  departments   UserDepartment[]
+  createdTasks  Task[]         @relation("TaskCreator")
+  assignedTasks Task[]         @relation("TaskAssignee")
+  managedDepts  Department[]   @relation("DepartmentManager")
+  comments      TaskComment[]
+  taskHistory   TaskHistory[]
+  createdDocs   Document[]
+  docVersions   DocumentVersion[]
+  docPermissions DocumentPermission[]
+  docFavorites  DocumentFavorite[]
+
+  @@index([email])
+  @@map("users")
+}
+
+enum UserStatus {
+  PENDING    // 待激活
+  ACTIVE     // 正常
+  INACTIVE   // 停用
+  SUSPENDED  // 暂停
+}
+
+// 角色表
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  permissions Json     // 权限列表 ["user:create", "user:read", ...]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // 关系
+  users UserRole[]
+  docPermissions DocumentPermission[]
+
+  @@map("roles")
+}
+
+// 用户 - 角色关联表
+model UserRole {
+  id        String   @id @default(uuid())
+  userId    String
+  roleId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+// 部门表
+model Department {
+  id          String   @id @default(uuid())
+  name        String
+  code        String   @unique
+  description String?
+  parentId    String?
+  managerId   String?
+  level       Int      @default(1)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // 关系
+  parent    Department?  @relation("DepartmentHierarchy", fields: [parentId], references: [id])
+  children  Department[] @relation("DepartmentHierarchy")
+  manager   User?        @relation("DepartmentManager", fields: [managerId], references: [id])
+  users     UserDepartment[]
+
+  @@index([parentId])
+  @@map("departments")
+}
+
+// 用户 - 部门关联表
+model UserDepartment {
+  id             String   @id @default(uuid())
+  userId         String
+  departmentId   String
+  isPrimary      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, departmentId])
+  @@map("user_departments")
+}
+
+// 邮箱验证表
+model EmailVerification {
+  id        String   @id @default(uuid())
+  email     String
+  code      String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@map("email_verifications")
+}
+
+// 任务表
+model Task {
+  id          String   @id @default(uuid())
+  title       String
+  description String?
+  status      TaskStatus @default(TODO)
+  priority    TaskPriority @default(MEDIUM)
+  dueDate     DateTime?
+  completedAt DateTime?
+  creatorId   String
+  assigneeId  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // 关系
+  creator      User            @relation("TaskCreator", fields: [creatorId], references: [id])
+  assignee     User?           @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  comments     TaskComment[]
+  tags         TaskTagMapping[]
+  history      TaskHistory[]
+
+  @@index([status])
+  @@index([assigneeId])
+  @@index([creatorId])
+  @@index([dueDate])
+  @@map("tasks")
+}
+
+enum TaskStatus {
+  TODO        // 待处理
+  IN_PROGRESS // 进行中
+  REVIEW      // 审查中
+  DONE        // 已完成
+}
+
+enum TaskPriority {
+  LOW     // 低
+  MEDIUM  // 中
+  HIGH    // 高
+  URGENT  // 紧急
+}
+
+// 任务评论表
+model TaskComment {
+  id        String   @id @default(uuid())
+  taskId    String
+  userId    String
+  content   String
+  parentId  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 关系
+  task     Task          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user     User          @relation(fields: [userId], references: [id])
+  parent   TaskComment?  @relation("CommentReplies", fields: [parentId], references: [id])
+  replies  TaskComment[] @relation("CommentReplies")
+
+  @@index([taskId])
+  @@index([userId])
+  @@map("task_comments")
+}
+
+// 任务标签表
+model TaskTag {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  color     String   @default("#1890ff")
+  createdAt DateTime @default(now())
+
+  // 关系
+  tasks TaskTagMapping[]
+
+  @@map("task_tags")
+}
+
+// 任务标签关联表
+model TaskTagMapping {
+  id        String   @id @default(uuid())
+  taskId    String
+  tagId     String
+  createdAt DateTime @default(now())
+
+  // 关系
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  tag  TaskTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, tagId])
+  @@map("task_tag_mapping")
+}
+
+// 任务状态流转记录表
+model TaskHistory {
+  id          String   @id @default(uuid())
+  taskId      String
+  fromStatus  TaskStatus?
+  toStatus    TaskStatus
+  changedById String
+  changedAt   DateTime @default(now())
+  comment     String?
+
+  // 关系
+  task      Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  changedBy User @relation(fields: [changedById], references: [id])
+
+  @@index([taskId])
+  @@map("task_history")
+}
+
+// 文档分类表
+model DocumentCategory {
+  id        String   @id @default(uuid())
+  name      String
+  parentId  String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 关系
+  parent    DocumentCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children  DocumentCategory[] @relation("CategoryHierarchy")
+  documents Document[]
+
+  @@index([parentId])
+  @@map("document_categories")
+}
+
+// 文档表
+model Document {
+  id          String   @id @default(uuid())
+  title       String
+  content     String   @default("")
+  parentId    String?
+  categoryId  String?
+  creatorId   String
+  status      DocumentStatus @default(DRAFT)
+  isDeleted   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // 关系
+  parent     Document?         @relation("DocumentHierarchy", fields: [parentId], references: [id])
+  children   Document[]        @relation("DocumentHierarchy")
+  category   DocumentCategory? @relation(fields: [categoryId], references: [id])
+  creator    User              @relation(fields: [creatorId], references: [id])
+  versions   DocumentVersion[]
+  permissions DocumentPermission[]
+  favorites  DocumentFavorite[]
+
+  @@index([parentId])
+  @@index([categoryId])
+  @@index([creatorId])
+  @@index([status])
+  @@map("documents")
+}
+
+enum DocumentStatus {
+  DRAFT     // 草稿
+  PUBLISHED // 已发布
+  ARCHIVED  // 已归档
+}
+
+// 文档版本表
+model DocumentVersion {
+  id          String   @id @default(uuid())
+  documentId  String
+  version     Int
+  content     String
+  summary     String?
+  createdById String
+  createdAt   DateTime @default(now())
+
+  // 关系
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  creator  User     @relation(fields: [createdById], references: [id])
+
+  @@unique([documentId, version])
+  @@index([documentId])
+  @@map("document_versions")
+}
+
+// 文档权限表
+model DocumentPermission {
+  id           String   @id @default(uuid())
+  documentId   String
+  userId       String?
+  roleId       String?
+  canRead      Boolean  @default(true)
+  canWrite     Boolean  @default(false)
+  canDelete    Boolean  @default(false)
+  canShare     Boolean  @default(false)
+  inheritFromParent Boolean @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // 关系
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [userId], references: [id])
+  role     Role?    @relation(fields: [roleId], references: [id])
+
+  @@unique([documentId, userId, roleId])
+  @@index([documentId])
+  @@map("document_permissions")
+}
+
+// 文档收藏表
+model DocumentFavorite {
+  id         String   @id @default(uuid())
+  documentId String
+  userId     String
+  createdAt  DateTime @default(now())
+
+  // 关系
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, userId])
+  @@index([userId])
+  @@map("document_favorites")
+}
