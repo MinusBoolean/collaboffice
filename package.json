@@ -1,28 +1,14 @@
 {
-  "name": "collaboffice",
+  "name": "ai-dev-platform",
   "version": "1.0.0",
-  "private": true,
-  "description": "协作办公平台 - 面向中型企业的多模块协作工具",
   "scripts": {
-    "dev": "pnpm run --parallel dev",
-    "dev:backend": "pnpm --filter backend dev",
-    "dev:frontend": "pnpm --filter frontend dev",
-    "build": "pnpm run --recursive build",
-    "build:backend": "pnpm --filter backend build",
-    "build:frontend": "pnpm --filter frontend build",
-    "lint": "pnpm run --recursive lint",
-    "test": "pnpm run --recursive test"
+    "start": "node server.js",
+    "dev": "node server.js"
   },
-  "engines": {
-    "node": ">=20.0.0",
-    "pnpm": ">=8.0.0"
-  },
-  "keywords": [
-    "collaboration",
-    "office",
-    "productivity",
-    "enterprise"
-  ],
-  "author": "",
-  "license": "MIT"
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "better-sqlite3": "^9.2.2",
+    "@anthropic/sdk": "^0.27.0"
+  }
 }

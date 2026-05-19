@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>AI 自主开发平台</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 40px 20px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { color: white; text-align: center; margin-bottom: 30px; font-size: 2.5em; }
+    .card { background: white; border-radius: 12px; padding: 30px; margin-bottom: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
+    textarea { width: 100%; padding: 16px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 16px; font-family: inherit; resize: vertical; margin-bottom: 16px; }
+    textarea:focus { outline: none; border-color: #667eea; }
+    button { padding: 14px 28px; background: #667eea; color: white; border: none; border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: bold; }
+    button:hover { background: #5568d3; }
+    button:disabled { background: #ccc; cursor: not-allowed; }
+    .project { border: 2px solid #e0e0e0; border-radius: 8px; padding: 16px; margin-bottom: 12px; cursor: pointer; transition: all 0.2s; }
+    .project:hover { border-color: #667eea; }
+    .project.active { border-color: #667eea; background: #f0f7ff; }
+    .project-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .status { font-weight: bold; padding: 4px 12px; border-radius: 20px; font-size: 14px; }
+    .progress-bar { height: 8px; background: #f0f0f0; border-radius: 4px; overflow: hidden; margin-top: 12px; }
+    .progress-fill { height: 100%; background: #667eea; transition: width 0.3s; }
+    .log { background: #f9f9f9; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 13px; max-height: 300px; overflow-y: auto; }
+    .log-line { margin-bottom: 4px; }
+    .step { margin: 8px 0; padding: 8px 12px; background: #f0f7ff; border-left: 3px solid #667eea; border-radius: 0 8px 8px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🤖 AI 自主开发平台</h1>
+    
+    <div class="card">
+      <h2 style="margin-bottom: 16px;">输入项目需求</h2>
+      <textarea id="requirement" rows="4" placeholder="例如：我需要一个待办事项管理应用，可以添加/删除任务，标记完成状态，按优先级筛选..."></textarea>
+      <button id="startBtn" onclick="createProject()">🚀 开始开发</button>
+    </div>
+    
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+      <div>
+        <h2 style="color: white; margin-bottom: 12px;">项目列表</h2>
+        <div id="projectList"></div>
+      </div>
+      <div>
+        <h2 style="color: white; margin-bottom: 12px;">开发进度</h2>
+        <div class="card" id="projectDetail">
+          <p style="color: #999; text-align: center; padding: 40px;">选择一个项目查看详情</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = 'http://localhost:3001/api';
+    let projects = [];
+    let selectedId = null;
+    let pollTimer = null;
+
+    async function api(endpoint, options = {}) {
+      const res = await fetch(`${API_BASE}${endpoint}`, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...options.headers }
+      });
+      return res.json();
+    }
+
+    async function loadProjects() {
+      const res = await api('/projects');
+      if (res.success) {
+        projects = res.data.reverse();
+        renderProjectList();
+      }
+    }
+
+    function renderProjectList() {
+      const container = document.getElementById('projectList');
+      if (projects.length === 0) {
+        container.innerHTML = '<p style="color: #999; text-align: center; padding: 40px;">暂无项目</p>';
+        return;
+      }
+      container.innerHTML = projects.map(p => `
+        <div class="project ${selectedId === p.id ? 'active' : ''}" onclick="selectProject('${p.id}')">
+          <div class="project-header">
+            <strong>${p.name || '未命名项目'}</strong>
+            <span class="status" style="background: ${getStatusColor(p.status)}20; color: ${getStatusColor(p.status)}">${getStatusText(p.status)}</span>
+          </div>
+          <div style="color: #666; font-size: 14px; margin-bottom: 12px;">${p.requirement.slice(0, 60)}...</div>
+          <div class="progress-bar"><div class="progress-fill" style="width: ${p.progress}%"></div></div>
+          <div style="text-align: right; font-size: 12px; color: #999; margin-top: 4px;">${p.progress}%</div>
+        </div>
+      `).join('');
+    }
+
+    function getStatusText(s) {
+      return { pending:'等待中', analyzing:'📝 分析中', designing:'🏗️ 设计中', developing:'💻 开发中', reviewing:'🔍 审查中', completed:'✅ 已完成', failed:'❌ 失败' }[s] || s;
+    }
+
+    function getStatusColor(s) {
+      return { pending:'#999', analyzing:'#1890ff', designing:'#722ed1', developing:'#faad14', reviewing:'#13c2c2', completed:'#52c41a', failed:'#ff4d4f' }[s] || '#999';
+    }
+
+    function selectProject(id) {
+      selectedId = id;
+      const project = projects.find(p => p.id === id);
+      if (!project) return;
+      
+      document.getElementById('projectDetail').innerHTML = `
+        <h3>${project.name || '未命名项目'}</h3>
+        <div style="margin: 16px 0;">
+          <strong>需求：</strong>
+          <p style="color: #666; background: #f9f9f9; padding: 12px; border-radius: 8px;">${project.requirement}</p>
+        </div>
+        <div style="margin: 16px 0;">
+          <strong>状态：</strong>
+          <span style="color: ${getStatusColor(project.status)}; font-weight: bold; margin-left: 8px;">${getStatusText(project.status)}</span>
+        </div>
+        <div style="margin: 16px 0;">
+          <strong>进度：</strong>
+          <div class="progress-bar" style="margin-top: 8px;"><div class="progress-fill" style="width: ${project.progress}%"></div></div>
+          <div style="text-align: right; margin-top: 4px; color: #999;">${project.progress}%</div>
+        </div>
+        ${project.status === 'completed' ? '<div style="margin-top: 20px; padding: 16px; background: #f6ffed; border: 1px solid #b7eb8f; border-radius: 8px;"><strong>✅ 开发完成！</strong><p style="margin-top: 8px; color: #666;">代码已保存到 outputs/ 目录</p></div>' : ''}
+      `;
+      renderProjectList();
+      
+      if (project.status !== 'completed' && project.status !== 'failed') {
+        if (pollTimer) clearInterval(pollTimer);
+        pollTimer = setInterval(loadProjects, 3000);
+      }
+    }
+
+    async function createProject() {
+      const requirement = document.getElementById('requirement').value.trim();
+      if (!requirement) return alert('请输入需求');
+      
+      const btn = document.getElementById('startBtn');
+      btn.disabled = true;
+      btn.textContent = '🚀 启动中...';
+      
+      try {
+        const res = await api('/projects', {
+          method: 'POST',
+          body: JSON.stringify({ requirement })
+        });
+        if (res.success) {
+          document.getElementById('requirement').value = '';
+          await loadProjects();
+          selectProject(res.data.id);
+        } else {
+          alert('创建失败：' + (res.error || '未知错误'));
+        }
+      } catch (e) {
+        alert('创建失败：' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 开始开发';
+      }
+    }
+
+    loadProjects();
+  </script>
+</body>
+</html>
